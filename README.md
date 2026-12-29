@@ -1,75 +1,89 @@
-# hermes-hsil-loop 🚀
+# hermes-hsil-loop
 
-> **Self-Improving Loop: no es solo ejecutar, es aprender de cada interacción.**
+Hermes Self-Improving Loop (HSIL) reúne cuatro scripts de Python para registrar lo aprendido en una sesión y recuperar contexto para la siguiente. Los datos se guardan en archivos locales. Puedes ejecutar el flujo de ejemplo sin una instalación de Hermes.
 
-Este proyecto nace de mi necesidad como estudiante de IA en ITLA para crear sistemas que no sean estáticos. `hermes-hsil-loop` es el motor que permite a mi ecosistema personal aprender de sus propios aciertos y errores tras cada sesión.
+El análisis prepara una plantilla fija para revisión manual. El proyecto no consulta un LLM, sincroniza con Notion, programa tareas ni inserta contexto en un agente automáticamente.
 
-Repositorio: https://github.com/MoisesRAlvarez/hermes-hsil-loop
+## Instalación
 
-## 🧠 El concepto
-
-HSIL (Hermes Self-Improving Loop) implementa un ciclo cerrado de retroalimentación:
-
-1. **Capture:** registra victorias, fallos y patrones de comportamiento.
-2. **Analyze:** procesa los logs mediante LLMs para detectar áreas de mejora.
-3. **Generate:** crea o ajusta nuevas habilidades (skills) de forma autónoma.
-
-## 🛠️ Tecnologías
-
-- **Python 3.11+**
-- **JSONL** para logging eficiente
-- **Integración opcional con Notion y Obsidian** para persistencia de conocimiento
-
-## 📁 Estructura del repositorio
-
-- `SKILL.md` – definición de la skill.
-- `scripts/` – scripts de captura (`capture.py`), análisis (`analyze.py`), generación (`generate.py`) y recuerdo (`recall.py`).
-- `tests/` – carpeta opcional para pruebas futuras.
-- `CHANGELOG.md` – historial de cambios.
-- `LICENSE` – licencia MIT.
-- `.gitignore` – archivos y patrones a ignorar.
-
-## 🚀 Instalación
+Entorno verificado en Linux con Bash, Python 3.10.12 y PyYAML 6.0.5. Necesitas Git, Python 3 con `venv` y `pip`. Los scripts de análisis y generación usan PyYAML.
 
 ```bash
 git clone https://github.com/MoisesRAlvarez/hermes-hsil-loop.git
 cd hermes-hsil-loop
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-### Dependencias
+## Ejemplo reproducible
 
-El núcleo de HSIL usa la biblioteca estándar de Python, por lo que no es necesario un `requirements.txt` para la funcionalidad básica.
-
-Si llegas a usar integraciones adicionales con Notion u Obsidian, instala los paquetes requeridos según tu configuración.
-
-## 🔧 Uso básico
-
-1. Instala la skill en tu entorno Hermes o OpenClaw, y Cambia el nombre Hermes por el de el archivo raiz de tu configuracion.
-2. Configura `~/.hermes/config.yaml` con la sección `hsil`.
-3. Ejecuta manualmente o deja que las tareas automáticas hagan su trabajo:
+Ejecuta este bloque desde la raíz con el entorno activo. El subproceso usa un directorio temporal como carpeta personal para aislar el ejemplo de tus datos. La primera línea de salida indica dónde consultar los archivos.
 
 ```bash
-hermes run hsil_capture
-hermes run hsil_analyze
-hermes run hsil_generate
-hermes run hsil_recall
+(
+  set -e
+  export HOME="$(mktemp -d)"
+  cat > "$HOME/sesion.json" <<'JSON'
+{
+  "timestamp": "2026-05-09T18:30:00",
+  "wins": ["Corregí la consulta SQL"],
+  "losses": ["Faltaba un índice"],
+  "patterns": ["Revisar el plan de ejecución"],
+  "feature_request": "Guardar consultas frecuentes"
+}
+JSON
+  python scripts/capture.py --input "$HOME/sesion.json"
+  python scripts/analyze.py --limit 10
+  python scripts/generate.py
+  python scripts/recall.py --query "consulta SQL" --top 1
+)
 ```
 
-## ⚙️ Configuración sugerida
+La generación muestra `Ejemplo (new_skill): <Título de la skill propuesta>`. La consulta devuelve este fragmento de contexto.
 
-```yaml
-hsil:
-  enabled: true
-  post_run_hook: true
-  analysis_cron: "0 22 * * *"
-  max_log_lines: 5000
-  recall_count: 5
-  auto_apply_skills: true
+```text
+## Aprendizaje 1 (timestamp: 2026-05-09T18:30:00)
+**Wins:**
+- Corregí la consulta SQL
+**Losses:**
+- Faltaba un índice
 ```
 
-## 📝 Notas
+## Uso con tus sesiones
 
-- `capture.py` respalda los datos en `~/.hermes/hsil/log.jsonl` y en una nota diaria de Obsidian.
-- `analyze.py` prepara propuestas en `~/.hermes/hsil/proposals.yaml`.
-- `generate.py` puede crear skills nuevas y aplicar cambios de configuración.
-- `recall.py` imprime los aprendizajes más relevantes para que el agente los use como contexto.
+Las rutas con `~` parten del directorio personal del usuario que ejecuta los scripts.
+
+| Script | Comportamiento |
+| --- | --- |
+| `capture.py` | Añade una línea a `~/.hermes/hsil/log.jsonl` y una copia a `~/obsidian/hsil/AAAA-MM-DD.md` según la fecha local de captura. Escribe Markdown directamente en disco. |
+| `analyze.py` | Ordena las entradas por `timestamp` descendente y guarda las 20 más recientes (o `--limit N`) en `source_entries`, junto con una propuesta de ejemplo. Si hay entradas, **sobrescribe** `~/.hermes/hsil/proposals.yaml`. Usa `--output RUTA` para escribir en otro archivo. |
+| `generate.py` | Lee exclusivamente `~/.hermes/hsil/proposals.yaml`. Sin ese archivo termina con código 1. Muestra las propuestas de ejemplo incluso si la aplicación automática está activa. |
+| `recall.py` | Considera las últimas 20 entradas (`--limit`) y muestra hasta 5 (`--top`). Cada término de `--query` que aparece como subcadena suma un punto, sin distinguir mayúsculas. Puede mostrar entradas con cero coincidencias. Sin consulta usa el orden temporal. |
+
+Para capturar una sesión, pasa un objeto JSON con `--input RUTA`. Los campos son opcionales. Usa listas de textos para `wins`, `losses` y `patterns`, texto para `feature_request` y una fecha ISO 8601 para `timestamp`. Conviene mantener el mismo formato y zona horaria porque el orden es lexicográfico. Si omites la fecha, se usa la hora local. Sin `--input` se registra una entrada vacía con fecha.
+
+### Aplicación de propuestas
+
+Por defecto, `generate.py` muestra una vista previa. La opción `--auto` o el valor booleano `hsil.auto_apply_skills: true` en `~/.hermes/config.yaml` habilitan la aplicación. Revisa primero el YAML de propuestas. Las entradas con `example: true` siempre se omiten al aplicar cambios.
+
+- `config_change` reemplaza las claves de primer nivel indicadas en `suggested_config` y reescribe el YAML de configuración. En Linux, ejecuta el comando como propietario del archivo y con permiso de escritura en el directorio. Si el sistema impide conservar el propietario, el grupo o los permisos, se cancela el reemplazo.
+- `new_skill` requiere la función externa `hermes_tools.skill_manage`. Esta integración queda fuera de la instalación y las pruebas locales.
+- `edit_skill` solo imprime un aviso.
+
+## Pruebas
+
+Con el entorno activo, ejecuta la suite desde la raíz. Cada prueba utiliza un directorio personal temporal.
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Estructura
+
+- [scripts/](scripts/) contiene los cuatro comandos de Python.
+- [tests/test_cli.py](tests/test_cli.py) verifica el flujo local, la aplicación explícita, el historial vacío y la validación de entradas.
+- [requirements.txt](requirements.txt) declara la dependencia de PyYAML.
+- [SKILL.md](SKILL.md) describe el procedimiento manual para un agente.
+- [CHANGELOG.md](CHANGELOG.md) recoge el historial de cambios.
+- [LICENSE](LICENSE) contiene la licencia MIT.

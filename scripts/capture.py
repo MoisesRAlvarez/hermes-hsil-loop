@@ -2,10 +2,9 @@
 """
 Script de captura HSIL.
 Se ejecuta al final de una sesión de Hermes para registrar wins, losses, patterns
-y una feature_request como una entrada JSONL, y hacer respaldo en Notion y Obsidian.
+y una feature_request como una entrada JSONL, y guardar una copia local en Markdown.
 """
 
-import os
 import sys
 import json
 import datetime
@@ -16,20 +15,6 @@ from pathlib import Path
 HSIL_DIR = Path.home() / ".hermes" / "hsil"
 LOG_FILE = HSIL_DIR / "log.jsonl"
 # ----------------------------------------------------------------------
-
-
-def _backup_to_notion(entry: dict):
-    """Intentar respaldar la entrada en una base de datos de Notion."""
-    try:
-        from hermes_tools import notion  # noqa: F401
-        # En una implementación completa harías:
-        #   db_id = notion.get_database_id("HSIL Log")
-        #   notion.create_page(db_id, properties={...})
-        # Por ahora solo dejamos el gancho.
-        pass
-    except Exception:
-        # Ignorar silenciosamente si la skill de Notion no está disponible o no está configurada
-        pass
 
 
 def _backup_to_obsidian(entry: dict):
@@ -48,13 +33,6 @@ def _backup_to_obsidian(entry: dict):
 
 
 def main():
-    # En un despliegue real Hermes pasaría los datos de sesión por stdin o
-    # variables de entorno. Para simplicidad leemos de un archivo JSON que
-    # el usuario puede crear manualmente, o usamos una plantilla vacía.
-    #
-    # Ejemplo de uso:
-    #   hermes run hsil_capture --input /tmp/session.json
-    #
     import argparse
 
     parser = argparse.ArgumentParser(description="Capturar aprendizaje HSIL para una sesión.")
@@ -71,24 +49,26 @@ def main():
         except Exception as e:
             print(f"Error leyendo el archivo de entrada: {e}")
             sys.exit(1)
+        if not isinstance(data, dict):
+            parser.error("La entrada debe ser un objeto JSON.")
     else:
-        data = {
-            "wins": [],
-            "losses": [],
-            "patterns": [],
-            "feature_request": "",
-            "timestamp": datetime.datetime.now().isoformat(),
-        }
+        data = {}
 
-    for key in ("wins", "losses", "patterns", "feature_request", "timestamp"):
-        if key not in data:
-            data[key] = [] if key not in ("feature_request", "timestamp") else ""
+    for key in ("wins", "losses", "patterns"):
+        values = data.setdefault(key, [])
+        if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+            parser.error(f"{key} debe ser una lista de textos.")
+    if not isinstance(data.setdefault("feature_request", ""), str):
+        parser.error("feature_request debe ser texto.")
+    if not data.get("timestamp"):
+        data["timestamp"] = datetime.datetime.now().isoformat()
+    elif not isinstance(data["timestamp"], str):
+        parser.error("timestamp debe ser texto.")
 
     HSIL_DIR.mkdir(parents=True, exist_ok=True)
     with LOG_FILE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(data, ensure_ascii=False) + "\n")
 
-    _backup_to_notion(data)
     _backup_to_obsidian(data)
 
     print(f"Captura HSIL completada: {LOG_FILE}")
