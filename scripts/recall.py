@@ -6,7 +6,6 @@ Carga aprendizajes recientes de log.jsonl, elige los K más relevantes
 y los imprime como bloque de contexto para el prompt del agente.
 """
 
-import os
 import sys
 import json
 from pathlib import Path

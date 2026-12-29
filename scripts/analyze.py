@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """
 Script de análisis HSIL.
-Lee las últimas N líneas de log.jsonl, pide al LLM propuestas de mejora,
-y las escribe en proposals.yaml.
+Guarda entradas recientes y una propuesta de ejemplo en proposals.yaml.
 """
 
-import os
 import sys
 import json
 import datetime
@@ -36,18 +34,15 @@ def _load_recent_entries(limit: int = 20):
     return entries[:limit]
 
 
-def _call_llm_for_proposals(entries):
-    """
-    Construye un prompt para el LLM y le pide que proponga mejoras.
-    En un entorno Hermes real usaríamos el LLM interno del agente.
-    Aquí simulamos la estructura que luego consumirá generate.py.
-    """
+def _build_template(entries):
+    """Prepara una plantilla para revisión manual."""
     return {
         "generated_at": datetime.datetime.now().isoformat(),
         "source_entries": entries,
         "proposals": [
             {
                 "type": "new_skill",
+                "example": True,
                 "title": "<Título de la skill propuesta>",
                 "description": "<Qué hace la skill>",
                 "suggested_config": {},
@@ -61,7 +56,7 @@ def main():
     import argparse
     import yaml
 
-    parser = argparse.ArgumentParser(description="Ejecutar el análisis nocturno HSIL.")
+    parser = argparse.ArgumentParser(description="Preparar una plantilla de propuestas HSIL.")
     parser.add_argument(
         "--limit",
         type=int,
@@ -81,11 +76,11 @@ def main():
         print("No se encontraron entradas de registro HSIL: nada que analizar.")
         sys.exit(0)
 
-    data = _call_llm_for_proposals(entries)
+    data = _build_template(entries)
 
     Path(args.output).parent.mkdir(parents=True, exist_ok=True)
     with Path(args.output).open("w", encoding="utf-8") as f:
-        yaml.dump(data, f, default_flow=False, sort_keys=False, allow_unicode=True)
+        yaml.safe_dump(data, f, sort_keys=False, allow_unicode=True)
 
     print(f"Análisis completo – propuestas escritas en {Path(args.output).resolve()}")
 
