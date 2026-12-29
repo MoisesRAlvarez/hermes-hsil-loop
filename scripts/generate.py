@@ -4,6 +4,8 @@ Script de generación HSIL.
 Revisa propuestas y permite aplicar cambios explícitamente habilitados.
 """
 
+import os
+import stat
 import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -95,6 +97,11 @@ def _apply_config_change(prop):
         ) as stream:
             temporary = Path(stream.name)
             yaml.safe_dump(cfg, stream, allow_unicode=True)
+        if target.exists():
+            original = target.stat()
+            if hasattr(os, "chown"):
+                os.chown(temporary, original.st_uid, original.st_gid)
+            temporary.chmod(stat.S_IMODE(original.st_mode))
         temporary.replace(target)
     except OSError as exc:
         sys.exit(f"Error guardando la configuración: {exc}")

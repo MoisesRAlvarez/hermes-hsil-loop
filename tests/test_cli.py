@@ -60,9 +60,15 @@ class HsilCLI(unittest.TestCase):
         )
         config = self.hsil.parent / "config.yaml"
         config.write_text("hsil: {auto_apply_skills: false}\n", encoding="utf-8")
+        config.chmod(0o640)
+        original = config.stat()
         self.assertIn("Vista previa", self.cli("generate"))
         self.assertNotIn("demo", config.read_text(encoding="utf-8"))
         self.cli("generate", "--auto")
+        updated = config.stat()
+        self.assertEqual(updated.st_mode, original.st_mode)
+        self.assertEqual(updated.st_uid, original.st_uid)
+        self.assertEqual(updated.st_gid, original.st_gid)
         self.assertEqual(
             yaml.safe_load(config.read_text(encoding="utf-8")),
             {"hsil": {"auto_apply_skills": False}, "demo": True},
