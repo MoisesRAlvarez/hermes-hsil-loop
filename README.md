@@ -67,7 +67,7 @@ Para capturar una sesión, pasa un objeto JSON con `--input RUTA`. Los campos so
 
 Por defecto, `generate.py` muestra una vista previa. La opción `--auto` o el valor booleano `hsil.auto_apply_skills: true` en `~/.hermes/config.yaml` habilitan la aplicación. Revisa primero el YAML de propuestas. Las entradas con `example: true` siempre se omiten al aplicar cambios.
 
-- `config_change` reemplaza las claves de primer nivel indicadas en `suggested_config` y reescribe el YAML de configuración.
+- `config_change` reemplaza las claves de primer nivel indicadas en `suggested_config` y reescribe el YAML de configuración. En Linux, ejecuta el comando como propietario del archivo y con permiso de escritura en el directorio. Si el sistema impide conservar el propietario, el grupo o los permisos, se cancela el reemplazo.
 - `new_skill` requiere la función externa `hermes_tools.skill_manage`. Esta integración queda fuera de la instalación y las pruebas locales.
 - `edit_skill` solo imprime un aviso.
 

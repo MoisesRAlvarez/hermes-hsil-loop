@@ -80,6 +80,21 @@ def _apply_edit_skill(prop):
     print(f"   Propuesta: {prop.get('title')}")
 
 
+def _copy_permissions(target, temporary):
+    """Conservar los permisos antes de sustituir una configuración existente."""
+    original = target.stat()
+    if hasattr(os, "chown"):
+        os.chown(temporary, original.st_uid, original.st_gid)
+    if sys.platform.startswith("linux"):
+        # El temporal puede heredar una ACL distinta de la del archivo original.
+        acl = "system.posix_acl_access"
+        if acl in os.listxattr(target):
+            os.setxattr(temporary, acl, os.getxattr(target, acl))
+        elif acl in os.listxattr(temporary):
+            os.removexattr(temporary, acl)
+    temporary.chmod(stat.S_IMODE(original.st_mode))
+
+
 def _apply_config_change(prop):
     """Aplicar un cambio simple de configuración a config.yaml."""
     changes = prop.get("suggested_config", {})
@@ -98,10 +113,7 @@ def _apply_config_change(prop):
             temporary = Path(stream.name)
             yaml.safe_dump(cfg, stream, allow_unicode=True)
         if target.exists():
-            original = target.stat()
-            if hasattr(os, "chown"):
-                os.chown(temporary, original.st_uid, original.st_gid)
-            temporary.chmod(stat.S_IMODE(original.st_mode))
+            _copy_permissions(target, temporary)
         temporary.replace(target)
     except OSError as exc:
         sys.exit(f"Error guardando la configuración: {exc}")
