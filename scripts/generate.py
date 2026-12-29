@@ -6,6 +6,7 @@ Revisa propuestas y permite aplicar cambios explícitamente habilitados.
 
 import sys
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import yaml
 
@@ -86,7 +87,20 @@ def _apply_config_change(prop):
 
     cfg = _load_config()
     cfg.update(changes)
-    CONFIG_FILE.write_text(yaml.safe_dump(cfg, allow_unicode=True), encoding="utf-8")
+    target = CONFIG_FILE.resolve()
+    temporary = None
+    try:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=target.parent, delete=False
+        ) as stream:
+            temporary = Path(stream.name)
+            yaml.safe_dump(cfg, stream, allow_unicode=True)
+        temporary.replace(target)
+    except OSError as exc:
+        sys.exit(f"Error guardando la configuración: {exc}")
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     print("Configuración actualizada.")
 
 
